@@ -1,0 +1,21 @@
+grouping,n_inside,n_outside,pct_of_group_outside
+Auk,23693,8315,26
+Small Gull,3774,1760,31.8
+Shearwater,2779,1166,29.6
+Gannet,537,193,26.4
+Marine Mammal,741,192,20.6
+Large Gull,190,151,44.3
+Fulmar,146,67,31.5
+Wader,50,62,55.4
+Auk/Shearwater,124,51,29.1
+Petrel,11,22,66.7
+Diver,10,14,58.3
+Gull,1,11,91.7
+Tern,100,9,8.3
+Shark,1,6,85.7
+Bird,12,2,14.3
+Skua,10,1,9.1
+Fixed Structure,0,1,100
+Fish,0,1,100
+Vessel,2,0,0
+Cormorant or Shag,1,0,0

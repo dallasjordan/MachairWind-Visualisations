@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WDA + 4 km survey data, 3D map</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+:root{--bg:#0b1522;--panel:rgba(11,21,34,.88);--line:rgba(255,255,255,.14);--tx:#e8eef6;--mut:#9fb0c4;--in:#2dd4bf;--out:#ff8a3d;--wda:#ffffff;--b4:#ff5d5d;--ac:#5aa9ff}
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:var(--bg);color:var(--tx);font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color-scheme:dark}
+#map{position:absolute;inset:0}
+#panel{position:absolute;top:12px;left:12px;bottom:12px;width:330px;max-width:calc(100% - 24px);overflow:auto;background:var(--panel);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:10px;padding:14px 16px;z-index:5}
+#panel.min{bottom:auto;overflow:hidden}
+h1{font-size:16px;margin:0 0 2px;font-weight:650;letter-spacing:.2px}
+.sub{color:var(--mut);margin:0 0 12px}
+h2{font-size:11px;text-transform:uppercase;letter-spacing:.9px;color:var(--mut);margin:14px 0 6px;font-weight:600}
+label{display:flex;align-items:center;gap:8px;padding:3px 0;cursor:pointer}
+input[type=checkbox],input[type=radio]{accent-color:var(--ac)}
+select,button{background:#14263a;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:5px 9px;font:inherit}
+button{cursor:pointer}button:hover{background:#1c3550}
+:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+input[type=range]{width:100%;accent-color:var(--ac)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:3px 3px;font-size:12px;text-align:right;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+th{color:var(--mut);font-weight:500;font-size:11px}
+.sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.note{color:var(--mut);font-size:12px;margin-top:10px}
+#tog{float:right;padding:2px 8px}
+#warn{display:none;position:absolute;right:12px;bottom:34px;background:#3a1b1b;border:1px solid #7a3b3b;padding:8px 12px;border-radius:8px;z-index:6;max-width:340px}
+.deck-tooltip{font:12px system-ui,sans-serif!important;background:#0b1522!important;border:1px solid rgba(255,255,255,.2)!important;border-radius:6px!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media (max-width:640px){#panel{width:calc(100% - 24px);bottom:auto;max-height:55%}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="warn">The map could not load its libraries. Check that you are online, then reload this page.</div>
+
+<div id="panel">
+  <button id="tog" aria-label="Collapse panel">Hide</button>
+  <h1>Survey data around the WDA</h1>
+  <p class="sub">APEM and Quaybridge digital aerial surveys against the WDA + 4 km buffer</p>
+
+  <h2>Boundaries</h2>
+  <div><span class="sw" style="background:#fff"></span>WDA &nbsp; <span class="sw" style="background:#ffb454"></span>+ 2 km &nbsp; <span class="sw" style="background:var(--b4)"></span>+ 4 km (analysed area)</div>
+
+  <h2>Dataset</h2>
+  <label><input type="checkbox" id="dApem" checked> APEM (S01–S30)</label>
+  <label><input type="checkbox" id="dQb"> Quaybridge (S01–S16)</label>
+
+  <h2>Layers</h2>
+  <label><input type="checkbox" id="lObs" checked> Bird observations (columns, 500 m cells)</label>
+  <label><input type="checkbox" id="lEff" checked> Survey effort (GPS fixes)</label>
+  <div class="row" style="margin:4px 0 2px"><span><span class="sw" style="background:var(--in)"></span>observation inside buffer</span><span><span class="sw" style="background:var(--out)"></span>outside buffer</span></div>
+  <div class="row"><span><span class="sw" style="background:#8fd0ff"></span>APEM effort</span><span><span class="sw" style="background:#ffe066"></span>Quaybridge effort</span></div>
+
+  <h2>Species group</h2>
+  <select id="grp" aria-label="Species group"></select>
+
+  <h2>Column height</h2>
+  <input type="range" id="ex" min="0.2" max="4" step="0.1" value="1" aria-label="Column height exaggeration">
+
+  <h2>Basemap</h2>
+  <label><input type="radio" name="bm" value="sat" checked> Satellite</label>
+  <label><input type="radio" name="bm" value="ocean"> Ocean chart (depth shading)</label>
+  <label><input type="radio" name="bm" value="dark"> Dark</label>
+  <label><input type="checkbox" id="terr"> 3D land relief (islands)</label>
+
+  <h2>View</h2>
+  <div class="row">
+    <button id="vTop">Top down</button><button id="vS">From the south</button><button id="vSW">Oblique</button>
+  </div>
+
+  <h2>Summary (effort = GPS fixes; % out = outside WDA + 4 km)</h2>
+  <table id="st"></table>
+  <p class="note">Effort = GPS fixes along the flight lines. Observation counts are records per 500 m cell. Records more than 20 km beyond the buffer are omitted (a few Quaybridge transit points). Quaybridge observations come from the file in the Superseded folder. Drag to pan, right-drag or Ctrl-drag to rotate and tilt, scroll to zoom.</p>
+</div>
+
+<script src="data.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/deck.gl@9.0.38/dist.min.js"></script>
+<script>
+(function(){
+if(!window.maplibregl||!window.deck||!window.WDA_DATA){document.getElementById('warn').style.display='block';return;}
+var D=window.WDA_DATA, $=function(i){return document.getElementById(i)};
+var IN=[45,212,191],OUT=[255,138,61];
+
+// ---------- basemaps ----------
+var ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/';
+function raster(id,url,maxz,attr){return {sources:{base:{type:'raster',tiles:[url],tileSize:256,maxzoom:maxz,attribution:attr}},layers:[{id:id,type:'raster',source:'base'}]};}
+function styleFor(k){
+  var s;
+  if(k==='sat') s=raster('sat',ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}',17,'Imagery: Esri, Maxar, Earthstar Geographics');
+  else if(k==='ocean') s=raster('ocean',ESRI+'Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}',10,'Esri, GEBCO, NOAA, National Geographic, DeLorme, HERE, Geonames.org');
+  else s=raster('dark','https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',18,'&copy; OpenStreetMap contributors &copy; CARTO');
+  s.version=8;
+  s.sources.dem={type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],tileSize:256,maxzoom:14,encoding:'terrarium'};
+  return s;
+}
+var bm='sat';
+var map=new maplibregl.Map({container:'map',style:styleFor(bm),center:D.centre,zoom:9.4,pitch:55,bearing:0,maxPitch:85,attributionControl:{compact:true}});
+map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'top-right');
+map.addControl(new maplibregl.ScaleControl({unit:'metric'}),'bottom-right');
+function applyTerrain(){ try{ if($('terr').checked) map.setTerrain({source:'dem',exaggeration:1.6}); else map.setTerrain(null);}catch(e){} }
+map.on('style.load',applyTerrain);
+
+// ---------- data helpers ----------
+var sel=$('grp'); ['All groups'].concat(D.groups).forEach(function(g,i){var o=document.createElement('option');o.value=i-1;o.textContent=g;sel.appendChild(o);});
+function agg(rows,g){ // rows: [lon,lat,n,inside,group]
+  var m=new Map();
+  rows.forEach(function(r){ if(g>=0&&r[4]!==g)return; var k=r[0]+'|'+r[1]+'|'+r[3]; var e=m.get(k);
+    if(e)e.n+=r[2]; else m.set(k,{p:[r[0],r[1]],n:r[2],inside:r[3]===1}); });
+  return Array.from(m.values());
+}
+function ring(a){return a.map(function(p){return [p[0],p[1]];});}
+var B=D.boundary, wdaR=ring(B.wda), b2R=ring(B.b2), b4R=ring(B.b4);
+
+// ---------- layers ----------
+function layers(){
+  var ex=parseFloat($('ex').value), g=parseInt(sel.value,10), L=[];
+  L.push(new deck.PolygonLayer({id:'b4fill',data:[{p:b4R}],getPolygon:function(d){return d.p;},filled:true,stroked:false,getFillColor:[255,93,93,22]}));
+  L.push(new deck.PolygonLayer({id:'wda3d',data:[{p:wdaR}],getPolygon:function(d){return d.p;},extruded:true,wireframe:true,getElevation:350,getFillColor:[255,255,255,38],getLineColor:[255,255,255,160],getLineWidth:1,lineWidthUnits:'pixels',material:false}));
+  L.push(new deck.PathLayer({id:'b4',data:[{p:b4R}],getPath:function(d){return d.p;},getColor:[255,93,93,255],getWidth:2.5,widthUnits:'pixels'}));
+  L.push(new deck.PathLayer({id:'b2',data:[{p:b2R}],getPath:function(d){return d.p;},getColor:[255,180,84,230],getWidth:1.5,widthUnits:'pixels'}));
+  L.push(new deck.PathLayer({id:'wda',data:[{p:wdaR}],getPath:function(d){return d.p;},getColor:[255,255,255,255],getWidth:2.5,widthUnits:'pixels'}));
+  var sets=[];
+  if($('dApem').checked) sets.push({k:'APEM',obs:D.apem_obs,eff:D.apem_eff,ec:[143,208,255]});
+  if($('dQb').checked) sets.push({k:'Quaybridge',obs:D.qb_obs,eff:D.qb_eff,ec:[255,224,102]});
+  sets.forEach(function(s){
+    if($('lEff').checked){
+      var pts=s.eff.map(function(r){return {p:[r[0],r[1]],n:r[2],inside:r[3]===1};});
+      L.push(new deck.ScatterplotLayer({id:'eff'+s.k,data:pts,getPosition:function(d){return d.p;},getRadius:90,radiusUnits:'meters',radiusMinPixels:1,radiusMaxPixels:4,getFillColor:function(d){return d.inside?s.ec.concat([200]):s.ec.concat([255]);},pickable:true}));
+    }
+    if($('lObs').checked){
+      var cells=agg(s.obs,g), off=(sets.length>1&&s.k==='Quaybridge')?120:0;
+      L.push(new deck.ColumnLayer({id:'obs'+s.k,data:cells,diskResolution:4,angleOffset:45,radius:175+off/2,extruded:true,offset:[sets.length>1?(s.k==='APEM'?-1:1):0,0],
+        getPosition:function(d){return d.p;},getElevation:function(d){return Math.sqrt(d.n)*55*ex;},getFillColor:function(d){return (d.inside?IN:OUT).concat([225]);},
+        pickable:true,autoHighlight:true,highlightColor:[255,255,255,120],material:{ambient:.5,diffuse:.7,shininess:20,specularColor:[80,80,80]},updateTriggers:{getElevation:[ex]},_k:s.k}));
+    }
+  });
+  return L;
+}
+var overlay=new deck.MapboxOverlay({interleaved:false,layers:layers(),
+  getTooltip:function(i){ if(!i||!i.object||i.object.n===undefined)return null;
+    var isObs=i.layer&&i.layer.id.indexOf('obs')===0, ds=i.layer.id.replace('obs','').replace('eff','');
+    return {text:ds+(isObs?' observations: ':' effort fixes: ')+i.object.n.toLocaleString()+' in this '+(isObs?'500':'250')+' m cell\n'+(i.object.inside?'Inside WDA + 4 km (analysed)':'Outside WDA + 4 km (not analysed)')}; }});
+map.addControl(overlay);
+function refresh(){ overlay.setProps({layers:layers()}); }
+['dApem','dQb','lObs','lEff','grp','ex'].forEach(function(i){$(i).addEventListener('input',refresh);$(i).addEventListener('change',refresh);});
+$('terr').addEventListener('change',applyTerrain);
+Array.prototype.forEach.call(document.querySelectorAll('input[name=bm]'),function(r){r.addEventListener('change',function(){bm=r.value;map.setStyle(styleFor(bm));});});
+
+// ---------- views ----------
+function view(p,b,z){map.easeTo({center:D.centre,zoom:z||9.4,pitch:p,bearing:b,duration:1400});}
+$('vTop').onclick=function(){view(0,0,9.2)};$('vS').onclick=function(){view(68,0,9.6)};$('vSW').onclick=function(){view(62,-35,9.5)};
+$('tog').onclick=function(){var p=$('panel');p.classList.toggle('min');$('tog').textContent=p.classList.contains('min')?'Show':'Hide';};
+
+// ---------- summary table ----------
+var S=D.stats, f=function(x){return x.toLocaleString()};
+$('st').innerHTML='<tr><th></th><th>Effort</th><th>% out</th><th>Obs.</th><th>% out</th><th>km S*</th></tr>'+
+ '<tr><td>APEM</td><td>'+f(S.apem_eff.n)+'</td><td>'+S.apem_eff.pct_out+'</td><td>'+f(S.apem_obs.n)+'</td><td>'+S.apem_obs.pct_out+'</td><td>'+S.apem_eff.max_south+'</td></tr>'+
+ '<tr><td>Quaybridge</td><td>'+f(S.qb_eff.n)+'</td><td>'+S.qb_eff.pct_out+'</td><td>'+f(S.qb_obs.n)+'</td><td>'+S.qb_obs.pct_out+'</td><td>'+S.qb_eff.max_south+'</td></tr>'+
+ '<tr><td colspan="6" style="text-align:left;color:var(--mut);border:0;font-size:11px">* furthest effort south of the buffer’s southern edge</td></tr>';
+})();
+</script>
+</body>
+</html>

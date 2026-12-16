@@ -1,0 +1,4 @@
+data,n_records,n_outside_4km,pct_outside_4km,n_over_20km_beyond,max_dist_beyond_km,max_km_south_of_buf,min_northing,max_northing,min_easting,max_easting
+Merged GPS effort,25799,7931,30.7,4,12.5,9,6183872,6232082,619284,654371
+Partial effort logs,77397,23821,30.8,12,12.7,9.3,6183596,6232172,619077,654571
+Observations (superseded),44206,12024,27.2,0,7.9,5.2,6187679,6231498,620867,654655

@@ -1,0 +1,7 @@
+measure,value
+WDA area (km2),448.6
+WDA + 4 km buffer area (km2),852.8
+"Effort footprint: 1 km cells with any GPS point, inside buffer (km2)",473
+"Effort footprint: 1 km cells with any GPS point, outside buffer (km2)",303
+Effort footprint: convex hull of all GPS points (km2),1217.4
+Effort footprint: bounding box of all GPS points (km2),1691.6

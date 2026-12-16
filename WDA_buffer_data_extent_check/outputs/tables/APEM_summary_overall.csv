@@ -1,0 +1,3 @@
+data,n_records,n_outside_4km,pct_outside_4km,n_over_20km_beyond,max_dist_beyond_km,max_km_south_of_buf,min_northing,max_northing,min_easting,max_easting
+GPS log (effort points),80003,24773,31,0,10.2,9.2,6183692,6231559,623792,662365
+Observations,124111,26900,21.7,0,10.1,9.1,6183764,6231710,623666,662676
