@@ -29,16 +29,20 @@ grid <- function(dt, cell, by_group = FALSE) {
   dt <- dt[dist_beyond_km <= far_km]
   dt[, `:=`(cx = floor(E / cell) * cell + cell / 2, cy = floor(N / cell) * cell + cell / 2)]
   if (by_group) dt[, g := match(grp_map(grouping), groups) - 1L] else dt[, g := 0L]
-  a <- dt[, .(n = .N), by = .(cx, cy, inside = as.integer(inside), g)]
+  a <- dt[, .(n = .N), by = .(cx, cy, inside = as.integer(inside), ecc = as.integer(in_ecc4), g)]
   xy <- ll(a$cx, a$cy)
-  # compact rows: lon, lat, count, inside(1/0), group index
-  unname(split(cbind(xy[, 1], xy[, 2], a$n, a$inside, a$g), seq_len(nrow(a))))
+  # compact rows: lon, lat, count, inside WDA+4km (1/0), group index, inside ECC+4km (1/0)
+  unname(split(cbind(xy[, 1], xy[, 2], a$n, a$inside, a$g, a$ecc), seq_len(nrow(a))))
 }
 rows <- function(l) lapply(l, as.numeric)
 
 ring <- function(g) {                       # polygon -> lon/lat ring
   p <- st_transform(st_sfc(st_geometry(g)[[1]], crs = crs_use), 4326)
   round(st_coordinates(p)[, 1:2], 5)
+}
+ring_all <- function(g) {                   # polygon (or multipolygon) -> list of lon/lat rings
+  p <- st_transform(st_sfc(st_cast(st_geometry(g), "POLYGON"), crs = crs_use), 4326)
+  lapply(seq_along(p), function(i) unname(split(round(st_coordinates(p[i])[, 1:2], 5), row(st_coordinates(p[i])[, 1:2]))))
 }
 bnd <- list(wda = ring(WDA), b2 = ring(WDA_2k), b4 = ring(WDA_4k))
 cen <- st_coordinates(st_transform(st_centroid(st_geometry(WDA)), 4326))
@@ -50,7 +54,9 @@ stat <- function(dt) list(n = nrow(dt), pct_out = round(100 * mean(!dt$inside), 
 out <- list(
   groups   = groups,
   centre   = as.numeric(cen),
-  boundary = lapply(bnd, function(m) unname(split(m, row(m)))),
+  boundary = c(lapply(bnd, function(m) unname(split(m, row(m)))),
+                 list(ecc = ring_all(ECC)[[1]], ecc4 = ring_all(ECC_4k)[[1]])),
+  ecc_centre = as.numeric(st_coordinates(st_transform(st_centroid(st_geometry(ECC)), 4326))),
   stats    = list(apem_eff = stat(apem$eff), apem_obs = stat(apem$obs),
                   qb_eff = stat(qeff), qb_obs = stat(qobs)),
   apem_obs = rows(grid(apem$obs, 500, TRUE)),

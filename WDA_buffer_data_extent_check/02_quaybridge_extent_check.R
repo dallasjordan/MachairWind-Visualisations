@@ -96,17 +96,37 @@ apem <- readRDS(file.path(tab_dir, "APEM_classified_points.rds"))$eff
 ca <- cell_area(apem)[, dataset := "APEM"]
 cq <- cells[, dataset := "Quaybridge"]
 cc <- rbind(ca, cq[, names(ca), with = FALSE])
-p4 <- ggplot() +
-  geom_tile(data = cc, aes(cx, cy, fill = dataset), width = 1000, height = 1000, alpha = 0.45) +
-  boundary_layers() + km_axes() +
-  scale_fill_manual("1 km cells with survey effort", values = c(APEM = "#1c7ed6", Quaybridge = "#f08c00")) +
-  labs(title = "Where survey effort was collected: APEM vs Quaybridge", subtitle = legend_note) +
-  theme_bw(base_size = 11) + theme(legend.position = "bottom")
-ggsave(file.path(fig_dir, "Comparison_APEM_vs_Quaybridge_footprint.png"), p4, width = 9, height = 9, dpi = 200)
+cmp_map <- function(zoom) {
+  g <- ggplot() +
+    geom_tile(data = cc, aes(cx, cy, fill = dataset), width = 1000, height = 1000, alpha = 0.5) +
+    ecc_layers() + boundary_layers() +
+    scale_fill_manual("1 km cells with survey effort", values = c(APEM = "#1c7ed6", Quaybridge = "#f08c00")) +
+    labs(title = "Where survey effort was collected: APEM vs Quaybridge",
+         subtitle = legend_note) +
+    theme_bw(base_size = 11) + theme(legend.position = "bottom")
+  if (zoom) {
+    g + km_axes()[-3] + coord_sf(datum = st_crs(25829), xlim = c(617000, 665000), ylim = c(6181000, 6235000), expand = FALSE)
+  } else {
+    g + km_axes()[-3] + coord_sf(datum = st_crs(25829), expand = TRUE)
+  }
+}
+ggsave(file.path(fig_dir, "Comparison_APEM_vs_Quaybridge_footprint.png"), cmp_map(TRUE),  width = 9, height = 10, dpi = 200)
+ggsave(file.path(fig_dir, "Comparison_APEM_vs_Quaybridge_footprint_with_ECC_overview.png"), cmp_map(FALSE), width = 11, height = 8, dpi = 200)
+
+# ---- how much survey data lies inside the ECC and ECC + 4 km -------------------------------------------
+ecc_row <- function(name, dt) dt[, .(dataset = name, n_records = .N,
+  n_in_ECC = sum(in_ecc), pct_in_ECC = round(100 * mean(in_ecc), 1),
+  n_in_ECC_4km = sum(in_ecc4), pct_in_ECC_4km = round(100 * mean(in_ecc4), 1),
+  n_in_WDA4km_or_ECC4km = sum(inside | in_ecc4), pct_in_WDA4km_or_ECC4km = round(100 * mean(inside | in_ecc4), 1),
+  n_outside_both = sum(!(inside | in_ecc4)))]
+ecc_tab <- rbind(ecc_row("APEM effort (GPS log)", apem), ecc_row("APEM observations", readRDS(file.path(tab_dir, "APEM_classified_points.rds"))$obs),
+                 ecc_row("Quaybridge effort (merged)", eff), ecc_row("Quaybridge observations (superseded)", ob))
+ecc_tab[, `:=`(ECC_area_km2 = round(ecc_km2, 1), ECC_4km_area_km2 = round(ecc4_km2, 1))]
+fwrite(ecc_tab, file.path(tab_dir, "Survey_data_inside_ECC.csv"))
 
 # ---- console summary ------------------------------------------------------------------------------------
 cat("\n=== Quaybridge: overall ===\n");       print(sum_all)
 cat("\n=== Quaybridge: area covered ===\n");  print(area_tab)
 cat("\n=== Quaybridge: by distance band ===\n"); print(sum_band)
 cat("\n=== Quaybridge: outside-buffer observations by group (top 10) ===\n"); print(head(grp, 10))
-cat("\n=== APEM cells (km2): inside/outside ===\n"); print(ca[, .(km2 = sum(area_km2)), by = inside])
+cat("\n=== Survey data inside ECC ===\n"); print(ecc_tab)

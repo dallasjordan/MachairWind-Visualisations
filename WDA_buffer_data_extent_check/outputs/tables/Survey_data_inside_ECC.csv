@@ -1,0 +1,5 @@
+dataset,n_records,n_in_ECC,pct_in_ECC,n_in_ECC_4km,pct_in_ECC_4km,n_in_WDA4km_or_ECC4km,pct_in_WDA4km_or_ECC4km,n_outside_both,ECC_area_km2,ECC_4km_area_km2
+APEM effort (GPS log),80003,22637,28.3,37492,46.9,70054,87.6,9949,3095,4840.8
+APEM observations,124111,31182,25.1,56710,45.7,110056,88.7,14055,3095,4840.8
+Quaybridge effort (merged),25799,6929,26.9,11807,45.8,21439,83.1,4360,3095,4840.8
+Quaybridge observations (superseded),44206,11543,26.1,19623,44.4,37383,84.6,6823,3095,4840.8

@@ -11,7 +11,7 @@ suppressPackageStartupMessages({
 })
 
 # ---- paths -------------------------------------------------------------------
-project_dir <- Sys.getenv("PROJECT_DIR", "C:/Users/dallas.jordan/Downloads/WDA_buffer_data_extent_check")
+project_dir <- Sys.getenv("PROJECT_DIR", "C:/Users/dallas.jordan/OneDrive - SLR Consulting/Projects/GitHubPages/MachairWind Visualisations/WDA_buffer_data_extent_check")
 data_dir    <- Sys.getenv("DATA_DIR",    "C:/Users/dallas.jordan/Downloads/Original Apem Data")
 
 fig_dir <- file.path(project_dir, "outputs", "figures")
@@ -30,6 +30,17 @@ load_boundary <- function(file, obj) {
 WDA    <- load_boundary("WDA_boundary.Rdata",    "WDA_boundary")
 WDA_2k <- load_boundary("WDA_2k_boundary.Rdata", "WDA_2k_boundary")
 WDA_4k <- load_boundary("WDA_4k_boundary.Rdata", "WDA_4k_boundary")
+
+# ---- ECC (export cable corridor) scoping boundary and its 4 km buffer ---------------
+ecc_dir <- file.path(project_dir, "boundaries", "261216 to DJ_SLR - EEC")
+read_poly <- function(f) {
+  g <- st_read(file.path(ecc_dir, f), quiet = TRUE)
+  st_sf(geometry = st_make_valid(st_union(st_geometry(st_transform(g, 25829)))))
+}
+ECC    <- read_poly("MCW_HUM_BOU_IBR_EECScopingBoundaryRev2_ply.shp")
+ECC_4k <- read_poly("MCW_HUM_BOU_IBR_EECScopingBoundaryRev2_ply_4kmBuf.shp")
+ecc_km2  <- as.numeric(st_area(ECC)) / 1e6
+ecc4_km2 <- as.numeric(st_area(ECC_4k)) / 1e6
 
 crs_use <- st_crs(WDA)               # ETRS89 / UTM zone 29N (EPSG:25829)
 stopifnot(crs_use$epsg == 25829)
@@ -79,6 +90,8 @@ classify <- function(dt) {
   d_m <- as.numeric(st_distance(pts, buf4))        # 0 if inside
   dt[, dist_beyond_km := d_m / 1000]
   dt[, inside := dist_beyond_km == 0]
+  dt[, in_ecc  := lengths(st_intersects(pts, st_geometry(ECC)))    > 0]
+  dt[, in_ecc4 := lengths(st_intersects(pts, st_geometry(ECC_4k))) > 0]
   dt[, band := cut(dist_beyond_km, c(-Inf, 0, 2, 5, 10, 20, Inf),
                    labels = band_levels, right = TRUE)]
   # km south of the southern edge of the buffer's bounding box (0 if not south)
@@ -139,6 +152,13 @@ boundary_layers <- function() {
   )
 }
 
+ecc_layers <- function() {
+  list(
+    geom_sf(data = ECC_4k, fill = NA, colour = "#7048e8", linewidth = 0.5, linetype = "22", inherit.aes = FALSE),
+    geom_sf(data = ECC,    fill = NA, colour = "#7048e8", linewidth = 0.7, inherit.aes = FALSE)
+  )
+}
+
 km_axes <- function() {
   list(
     scale_x_continuous(labels = label_number(scale = 1e-3, accuracy = 1)),
@@ -148,4 +168,4 @@ km_axes <- function() {
   )
 }
 
-legend_note <- "Black = WDA; orange dashed = WDA + 2 km; red = WDA + 4 km (analysed area)"
+legend_note <- "Black = WDA; orange dashed = WDA + 2 km; red = WDA + 4 km (analysed area)\nPurple = ECC scoping boundary (dashed = ECC + 4 km)"
